@@ -96,6 +96,9 @@ pub fn paint_as(p: &Painter, rect: Rect, icon: Icon, color: Color32, filled: boo
     if matches!(icon, Icon::Close | Icon::Plus | Icon::Minimize) {
         return strokes(p, rect, icon, color);
     }
+    if icon == Icon::Vault {
+        return books(p, rect, color);
+    }
     p.text(rect.center(), Align2::CENTER_CENTER, icon.glyph(), font(rect.width(), filled), color);
 }
 
@@ -115,6 +118,22 @@ fn strokes(p: &Painter, rect: Rect, icon: Icon, color: Color32) {
         p.line_segment([c - *d, c + *d], Stroke::new(width, color));
         p.circle_filled(c - *d, width / 2.0, color);
         p.circle_filled(c + *d, width / 2.0, color);
+    }
+}
+
+/// Books on a shelf: "library" from Lucide (ISC), on its 24-unit grid.
+fn books(p: &Painter, rect: Rect, color: Color32) {
+    let px = 1.0 / p.pixels_per_point();
+    let width = (rect.width() * 0.07).max(1.25 * px);
+    let k = rect.width() / 24.0;
+    // Upright spines sit on the pixel grid, evenly spaced, so they all look equally thick.
+    let step = (4.0 * k / px).round() * px;
+    let left = p.round_to_pixel_center(rect.center().x - 2.0 * step);
+    let at = |n: f32, y: f32| pos2(left + n * step, rect.top() + y * k);
+    for (a, b) in [(at(0.0, 4.0), at(0.0, 20.0)), (at(1.0, 8.0), at(1.0, 20.0)), (at(2.0, 6.0), at(2.0, 20.0)), (at(3.0, 6.0), at(4.0, 20.0))] {
+        p.line_segment([a, b], Stroke::new(width, color));
+        p.circle_filled(a, width / 2.0, color);
+        p.circle_filled(b, width / 2.0, color);
     }
 }
 
