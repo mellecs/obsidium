@@ -98,7 +98,7 @@ impl Theme {
         }
     }
 
-    /// "system", "light", "dark" or `.obsidianrust/themes/<name>.json`:
+    /// "system", "light", "dark" or `.obsidium/themes/<name>.json`:
     /// `{"base":"dark","bg":"#101010","accent":"#ff8800"}`
     pub fn load(ctx: &egui::Context, root: Option<&Path>, name: &str) -> Self {
         match name {

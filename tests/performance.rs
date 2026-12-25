@@ -1,7 +1,7 @@
 //! Large vault: `cargo test --release --test performance -- --ignored --nocapture`
 use std::time::Instant;
-use obsidianrust::core::{search::Query, vault::Vault};
-use obsidianrust::ui::app::App;
+use obsidium::core::{search::Query, vault::Vault};
+use obsidium::ui::app::App;
 
 #[test]
 #[ignore = "manual measurement"]

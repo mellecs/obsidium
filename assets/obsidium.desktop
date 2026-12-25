@@ -1,9 +1,9 @@
 [Desktop Entry]
 Type=Application
-Name=obsidianrust
+Name=Obsidium
 Comment=Linked Markdown notes
-Exec=obsidianrust %f
-Icon=obsidianrust
+Exec=obsidium %f
+Icon=obsidium
 Terminal=false
 Categories=Office;TextEditor;
-StartupWMClass=obsidianrust
+StartupWMClass=obsidium

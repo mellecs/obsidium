@@ -1,4 +1,4 @@
-use super::vault::{DIR, atomic_write};
+use super::vault::{DIR, adopt, atomic_write};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 #[derive(Clone, Serialize, Deserialize, PartialEq, Debug)]
 #[serde(default)]
 pub struct Settings {
-    /// "system", "light", "dark" or the name of a theme in `.obsidianrust/themes`.
+    /// "system", "light", "dark" or the name of a theme in `.obsidium/themes`.
     pub theme: String,
     /// Colours from an Obsidian theme: a catalogue name, `vault:<name>` for one installed in the
     /// vault, or empty. Not used with glass.
@@ -93,6 +93,7 @@ pub fn workspace_path(root: &Path) -> PathBuf {
 }
 pub fn global_path() -> PathBuf {
     let base = std::env::var_os("XDG_CONFIG_HOME").map(PathBuf::from).filter(|p| p.is_absolute());
-    base.unwrap_or_else(|| PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".config"))
-        .join("obsidianrust/global.json")
+    let base = base.unwrap_or_else(|| PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".config"));
+    adopt(&base.join("obsidianrust"), &base.join("obsidium"));
+    base.join("obsidium/global.json")
 }

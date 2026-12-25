@@ -5,7 +5,17 @@ use std::io::{self, Write};
 use std::path::{Component, Path, PathBuf};
 use std::time::SystemTime;
 
-pub const DIR: &str = ".obsidianrust";
+pub const DIR: &str = ".obsidium";
+/// Folder name before the app was renamed.
+const OLD_DIR: &str = ".obsidianrust";
+
+/// Moves a folder to its new name unless that one exists already.
+pub(super) fn adopt(old: &Path, new: &Path) {
+    if old.is_dir() && !new.exists() {
+        // If this fails the app starts with default settings and the old folder stays intact.
+        let _ = std::fs::rename(old, new);
+    }
+}
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Kind {
@@ -84,6 +94,7 @@ impl Vault {
         if !root.is_dir() {
             return Err(err("a vault must be a folder"));
         }
+        adopt(&root.join(OLD_DIR), &root.join(DIR));
         let mut v = Vault {
             root,
             files: BTreeMap::new(),
@@ -593,6 +604,22 @@ mod tests {
         }
         let v = Vault::open(d.path()).unwrap();
         (d, v)
+    }
+
+    #[test]
+    fn adopts_settings_from_the_old_name() {
+        let d = tempfile::tempdir().unwrap();
+        let file = |dir: &str| d.path().join(dir).join("settings.json");
+        std::fs::create_dir(d.path().join(OLD_DIR)).unwrap();
+        std::fs::write(file(OLD_DIR), "old").unwrap();
+        Vault::open(d.path()).unwrap();
+        assert_eq!(std::fs::read_to_string(file(DIR)).unwrap(), "old");
+        assert!(!d.path().join(OLD_DIR).exists());
+        // Never replaces newer settings.
+        std::fs::create_dir(d.path().join(OLD_DIR)).unwrap();
+        std::fs::write(file(OLD_DIR), "older").unwrap();
+        Vault::open(d.path()).unwrap();
+        assert_eq!(std::fs::read_to_string(file(DIR)).unwrap(), "old");
     }
 
     #[test]

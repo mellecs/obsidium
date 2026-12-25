@@ -1,9 +1,9 @@
 //! Whole-interface tests without a window.
-//! With OBSIDIANRUST_SHOTS=<folder> they also save images.
+//! With OBSIDIUM_SHOTS=<folder> they also save images.
 use eframe::egui::{self, Key, Modifiers};
 use egui_kittest::{Harness, kittest::Queryable};
 use std::path::Path;
-use obsidianrust::ui::app::App;
+use obsidium::ui::app::App;
 
 type H = Harness<'static, Option<App>>;
 
@@ -78,7 +78,7 @@ fn click(h: &mut H, label: &str) {
     h.run_steps(4);
 }
 fn shot(h: &mut H, name: &str) {
-    if let Ok(d) = std::env::var("OBSIDIANRUST_SHOTS") {
+    if let Ok(d) = std::env::var("OBSIDIUM_SHOTS") {
         h.run_steps(3);
         h.render().unwrap().save(Path::new(&d).join(format!("{name}.png"))).unwrap();
     }
@@ -263,7 +263,7 @@ fn light_and_narrow() {
 /// Every icon must exist in both weights of the bundled font.
 #[test]
 fn icons_exist() {
-    use obsidianrust::ui::icons::{Icon, font};
+    use obsidium::ui::icons::{Icon, font};
     let d = vault();
     let h = app(d.path());
     for i in Icon::ALL {
@@ -284,7 +284,7 @@ fn glass_mode() {
     cmd(&mut h, "settings");
     click(&mut h, "Indigo glass theme");
     shot(&mut h, "glass-settings");
-    let saved = || std::fs::read_to_string(d.path().join(".obsidianrust/settings.json")).unwrap();
+    let saved = || std::fs::read_to_string(d.path().join(".obsidium/settings.json")).unwrap();
     assert!(saved().contains("\"backdrop\": \"indigo\""));
     key(&mut h, Modifiers::NONE, Key::Escape);
     click(&mut h, "Open Graph");
@@ -292,7 +292,7 @@ fn glass_mode() {
     cmd(&mut h, "toggle-theme");
     click(&mut h, "Map");
     shot(&mut h, "glass-light");
-    assert!(std::fs::read_to_string(d.path().join(".obsidianrust/settings.json")).unwrap().contains("\"glass\": true"));
+    assert!(std::fs::read_to_string(d.path().join(".obsidium/settings.json")).unwrap().contains("\"glass\": true"));
     cmd(&mut h, "toggle-glass");
     assert_eq!(h.query_all_by_label("Tab Map").count(), 1);
 }
@@ -309,10 +309,10 @@ fn glass_themes() {
     click(&mut h, "Midnight glass theme");
     assert!(h.ctx.global_style().visuals.dark_mode);
     key(&mut h, Modifiers::NONE, Key::Escape);
-    for _ in obsidianrust::ui::glass::THEMES {
+    for _ in obsidium::ui::glass::THEMES {
         cmd(&mut h, "next-glass");
     }
-    assert!(std::fs::read_to_string(d.path().join(".obsidianrust/settings.json")).unwrap().contains("\"backdrop\": \"midnight\""));
+    assert!(std::fs::read_to_string(d.path().join(".obsidium/settings.json")).unwrap().contains("\"backdrop\": \"midnight\""));
 }
 
 /// Folding, panels and dialogs settle in the right state, whatever happens mid-animation.
@@ -345,7 +345,7 @@ fn animations_settle() {
 fn shortcuts_are_recorded() {
     let d = vault();
     let mut h = app(d.path());
-    let saved = || std::fs::read_to_string(d.path().join(".obsidianrust/settings.json")).unwrap_or_default();
+    let saved = || std::fs::read_to_string(d.path().join(".obsidium/settings.json")).unwrap_or_default();
     cmd(&mut h, "settings");
     click(&mut h, "Shortcuts");
     click(&mut h, "Shortcut for New Canvas: None");
@@ -391,7 +391,7 @@ fn colour_themes() {
     std::fs::create_dir_all(d.path().join(".obsidian/themes/Odd")).unwrap();
     std::fs::write(d.path().join(".obsidian/themes/Odd/theme.css"), "body { color: red }").unwrap();
     let mut h = app(d.path());
-    let saved = || std::fs::read_to_string(d.path().join(".obsidianrust/settings.json")).unwrap();
+    let saved = || std::fs::read_to_string(d.path().join(".obsidium/settings.json")).unwrap();
     let bg = |h: &H| h.ctx.global_style().visuals.panel_fill;
     click(&mut h, "Home");
     let standard = bg(&h);
@@ -428,4 +428,17 @@ fn colour_themes() {
     cmd(&mut h, "themes");
     click(&mut h, "Standard colour theme");
     assert_eq!(bg(&h), standard);
+}
+
+/// Without a vault the app greets with its icon and a way to choose one.
+#[test]
+fn welcome() {
+    let mut h: H = Harness::builder().with_size([1280.0, 800.0]).with_max_steps(8).wgpu_setup(gpu()).build_ui_state(
+        |ui, s: &mut Option<App>| s.get_or_insert_with(|| App::new(ui.ctx(), None, false)).draw(ui),
+        None,
+    );
+    h.run_steps(8);
+    h.get_by_label("Welcome to Obsidium");
+    h.get_by_label("Choose a Folder");
+    shot(&mut h, "welcome");
 }

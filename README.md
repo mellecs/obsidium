@@ -1,4 +1,6 @@
-# obsidianrust
+<img src="assets/obsidium.png" width="128" alt="">
+
+# Obsidium
 
 A linked Markdown notes app for Linux, written entirely in Rust with egui. It works on plain
 folders of `.md` files: no database, no account, no network access.
@@ -7,10 +9,21 @@ folders of `.md` files: no database, no account, no network access.
 
 An independent project with its own design. Not affiliated with Obsidian.
 
+## Install
+
+Download the AppImage from [Releases](https://github.com/mellecs/obsidium/releases), then:
+
+    chmod +x Obsidium-*-x86_64.AppImage
+    ./Obsidium-*-x86_64.AppImage
+
+It needs a 64-bit Linux desktop with glibc 2.31 or newer (Ubuntu 20.04, Debian 11, Fedora 32…).
+
+From source, with Rust installed:
+
     cargo run --release -- /path/to/your/vault
     ./install.sh             # binary, icon and menu entry under ~/.local
 
-Settings, session and version history live in `.obsidianrust/` inside the vault.
+Settings, session and version history live in `.obsidium/` inside the vault.
 
 ## Features
 
@@ -45,7 +58,7 @@ without a permissive licence are left out. To refresh it, see `tools/fetch_theme
 
 ## Your own themes
 
-`.obsidianrust/themes/mine.json`:
+`.obsidium/themes/mine.json`:
 
     {"base": "dark", "bg": "#101418", "accent": "#ffb454"}
 
@@ -60,10 +73,12 @@ Keys: `bg panel float raised border text muted accent accent_fill link mark dang
 
 ## Code
 
+- `tools/appimage.sh`: builds the AppImage.
+
 - `src/core`: vault, parsing, search, Obsidian theme colours, templates and canvas. No UI.
 - `src/ui`: editor, reading view, graph, canvas, theme, widgets and app.
 - `tests/ui.rs`: drives the whole interface without a window.
-  `OBSIDIANRUST_SHOTS=<folder>` saves screenshots.
+  `OBSIDIUM_SHOTS=<folder>` saves screenshots.
 
 Bundles the Inter typeface under the SIL Open Font License (`assets/fonts/Inter-LICENSE.txt`)
 and Phosphor Icons under the MIT License (`assets/fonts/Phosphor-LICENSE.txt`),

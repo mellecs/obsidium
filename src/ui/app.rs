@@ -447,7 +447,7 @@ impl App {
             }
         };
         ctx.send_viewport_cmd(egui::ViewportCommand::Title(format!(
-            "{} — obsidianrust",
+            "{} — Obsidium",
             v.root.file_name().and_then(|n| n.to_str()).unwrap_or("Vault")
         )));
         self.vault = Some(v);

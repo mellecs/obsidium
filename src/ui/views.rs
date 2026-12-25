@@ -1282,7 +1282,7 @@ impl App {
                         for e in items.iter().skip(row * cols).take(cols) {
                             let Some(e) = e else {
                                 let look = if dark { Theme::dark() } else { Theme::light() };
-                                if w::theme_card(ui, t, &look, "Standard", "obsidianrust", self.settings.palette.is_empty(), size).clicked() {
+                                if w::theme_card(ui, t, &look, "Standard", "Obsidium", self.settings.palette.is_empty(), size).clicked() {
                                     pick = Some((String::new(), None));
                                 }
                                 continue;
@@ -1519,11 +1519,9 @@ impl App {
         let t = self.theme.clone();
         ui.add_space(ui.available_height() * 0.26);
         ui.vertical_centered(|ui| {
-            let (r, _) = ui.allocate_exact_size(vec2(72.0, 72.0), Sense::hover());
-            ui.painter().rect_filled(r, 18.0, t.accent_fill);
-            icons::paint(ui.painter(), icons::square(r.center(), 42.0), Icon::Graph, Color32::WHITE);
+            ui.add(egui::Image::new(egui::include_image!("../../assets/obsidium.png")).fit_to_exact_size(vec2(112.0, 112.0)));
             ui.add_space(12.0);
-            ui.label(RichText::new("Welcome to obsidianrust").font(theme::bold(26.0)));
+            ui.label(RichText::new("Welcome to Obsidium").font(theme::bold(26.0)));
             ui.label(RichText::new("Your notes are plain Markdown files in a folder you choose.").size(14.0).color(t.muted));
             ui.add_space(18.0);
             if w::primary(ui, &t, "Choose a Folder").clicked() {

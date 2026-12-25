@@ -3,7 +3,7 @@
 //!
 //! Only colours are kept, with author, repository and licence. Themes without a permissive
 //! licence are left out; people can still use them from their own vault.
-use obsidianrust::core::palette::{self, Entry};
+use obsidium::core::palette::{self, Entry};
 use std::collections::BTreeMap;
 
 fn license(text: &str) -> Option<&'static str> {
@@ -51,7 +51,7 @@ fn main() {
         *why.entry(reason).or_default() += 1;
     }
     out.retain(|e| !e.name.is_empty() && !e.author.is_empty());
-    out.sort_by_key(|e| obsidianrust::core::fold(&e.name));
+    out.sort_by_key(|e| obsidium::core::fold(&e.name));
     out.dedup_by(|a, b| a.name == b.name);
     let lines: Vec<String> = out.iter().map(|e| serde_json::to_string(e).unwrap()).collect();
     std::fs::write("assets/themes.json", format!("[\n{}\n]\n", lines.join(",\n"))).unwrap();
