@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=obsidianrust
+Comment=Linked Markdown notes
+Exec=obsidianrust %f
+Icon=obsidianrust
+Terminal=false
+Categories=Office;TextEditor;
+StartupWMClass=obsidianrust
