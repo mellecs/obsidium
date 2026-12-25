@@ -2123,7 +2123,6 @@ dependencies = [
  "egui_extras",
  "egui_kittest",
  "image",
- "kurbo",
  "notify",
  "pulldown-cmark",
  "regex",

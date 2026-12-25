@@ -66,4 +66,4 @@ Keys: `bg panel float raised border text muted accent accent_fill link mark dang
   `OBSIDIANRUST_SHOTS=<folder>` saves screenshots.
 
 Bundles the Inter typeface under the SIL Open Font License (`assets/fonts/Inter-LICENSE.txt`)
-and Lucide icons under the ISC License (`assets/icons/LICENSE`).
+and Phosphor Icons under the MIT License (`assets/fonts/Phosphor-LICENSE.txt`).

@@ -22,6 +22,10 @@ pub fn icon_button(ui: &mut Ui, t: &Theme, icon: Icon, label: &str, on: bool) ->
 }
 
 pub fn icon_button_enabled(ui: &mut Ui, t: &Theme, icon: Icon, label: &str, on: bool, enabled: bool) -> Response {
+    icon_button_any(ui, t, icon, label, on, enabled, false)
+}
+
+fn icon_button_any(ui: &mut Ui, t: &Theme, icon: Icon, label: &str, on: bool, enabled: bool, flip: bool) -> Response {
     let sense = if enabled { Sense::click() } else { Sense::hover() };
     let (rect, r) = ui.allocate_exact_size(vec2(30.0, 30.0), sense);
     r.widget_info(|| WidgetInfo::labeled(Role::Button, enabled, label));
@@ -37,20 +41,19 @@ pub fn icon_button_enabled(ui: &mut Ui, t: &Theme, icon: Icon, label: &str, on: 
         _ => t.muted,
     };
     let size = 18.0 * press(ui, &r);
-    icons::paint(ui.painter(), icons::square(rect.center(), size), icon, col);
+    if flip {
+        // The drawing is symmetric top to bottom, so half a turn mirrors it.
+        icons::paint_turned(ui.painter(), icons::square(rect.center(), size), icon, col, on, std::f32::consts::PI);
+    } else {
+        icons::paint_as(ui.painter(), icons::square(rect.center(), size), icon, col, on);
+    }
     focus_ring(ui, t, &r, 14);
     r.on_hover_text(label)
 }
 
-/// Task box, the same in the editor and in the reading view.
-pub fn checkbox(p: &egui::Painter, t: &Theme, b: Rect, done: bool, hot: bool) {
-    let radius = b.width() * 0.28;
-    if done {
-        p.rect_filled(b, radius, t.accent_fill);
-        icons::paint(p, b.shrink(b.width() * 0.12), Icon::Check, Color32::WHITE);
-    } else {
-        p.rect_stroke(b, radius, Stroke::new(1.5, if hot { t.accent } else { t.muted }), StrokeKind::Inside);
-    }
+/// Same as `icon_button` with the icon mirrored, for controls of the right side.
+pub fn icon_button_flipped(ui: &mut Ui, t: &Theme, icon: Icon, label: &str, on: bool) -> Response {
+    icon_button_any(ui, t, icon, label, on, true, true)
 }
 
 /// Round window control.
@@ -77,7 +80,7 @@ pub fn rail_button(ui: &mut Ui, t: &Theme, icon: Icon, label: &str, on: bool) ->
         super::glass::slab(ui.painter(), t, r, 13, Color32::TRANSPARENT);
     }
     let col = if on { t.accent } else if hot { t.text } else { t.muted };
-    icons::paint(ui.painter(), icons::square(r.center(), 20.0 * press(ui, &resp)), icon, col);
+    icons::paint_as(ui.painter(), icons::square(r.center(), 20.0 * press(ui, &resp)), icon, col, on);
     focus_ring(ui, t, &resp, 13);
     resp.on_hover_text(label)
 }
@@ -117,7 +120,7 @@ pub fn segmented<T: Copy + PartialEq>(ui: &mut Ui, t: &Theme, cur: T, items: &[(
             let f = if on { theme::medium(12.5) } else { FontId::proportional(12.5) };
             ui.painter().text(r.center(), Align2::CENTER_CENTER, label, f, col);
         } else {
-            icons::paint(ui.painter(), icons::square(r.center(), 18.0), *icon, if on { t.accent } else { col });
+            icons::paint_as(ui.painter(), icons::square(r.center(), 18.0), *icon, if on { t.accent } else { col }, on && *icon != Icon::Search);
         }
         focus_ring(ui, t, &resp, 15);
         if resp.clicked() {
@@ -158,13 +161,13 @@ pub fn row(ui: &mut Ui, t: &Theme, text: &str, o: RowOpts) -> Response {
     let mut x = r.left() + 8.0 + o.depth as f32 * 16.0;
     if let Some(open) = o.open {
         let k = anim::ease(ui.ctx(), resp.id.with("open"), open, 0.2);
-        icons::paint_turned(p, icons::square(pos2(x + 5.0, y), 13.0), Icon::ChevronRight, t.muted, k * std::f32::consts::FRAC_PI_2);
+        icons::paint_turned(p, icons::square(pos2(x + 5.0, y), 13.0), Icon::ChevronRight, t.muted, false, k * std::f32::consts::FRAC_PI_2);
     }
     if o.open.is_some() || (o.icon.is_some() && o.height == 0.0) {
         x += 14.0;
     }
     if let Some(i) = o.icon {
-        icons::paint(p, icons::square(pos2(x + 8.0, y), 17.0), i, if o.selected { t.accent } else { t.muted });
+        icons::paint_as(p, icons::square(pos2(x + 8.0, y), 17.0), i, if o.selected { t.accent } else { t.muted }, o.selected && i != Icon::Search);
         x += 24.0;
     }
     let mut right = r.right() - 10.0;
@@ -186,7 +189,7 @@ pub fn row(ui: &mut Ui, t: &Theme, text: &str, o: RowOpts) -> Response {
 /// Disclosure triangle for collapsing headers, in the same style as the rest.
 pub fn disclosure(ui: &mut Ui, open: f32, r: &Response) {
     let b = icons::square(r.rect.center(), 13.0);
-    icons::paint_turned(ui.painter(), b, Icon::ChevronRight, ui.visuals().text_color(), open * std::f32::consts::FRAC_PI_2);
+    icons::paint_turned(ui.painter(), b, Icon::ChevronRight, ui.visuals().text_color(), false, open * std::f32::consts::FRAC_PI_2);
 }
 
 /// Two-line excerpt under a result or backlink.
@@ -239,7 +242,7 @@ pub fn add_button(ui: &mut Ui, t: &Theme, label: &str) -> Response {
     resp.widget_info(|| WidgetInfo::labeled(Role::Button, true, label));
     let k = anim::ease(ui.ctx(), resp.id.with("hot"), resp.hovered(), 0.14);
     let c = pos2(ui.painter().round_to_pixel_center(r.center().x), ui.painter().round_to_pixel_center(r.center().y));
-    ui.painter().circle_filled(c, 12.0, t.raised.gamma_multiply(0.6 + 0.4 * k));
+    ui.painter().circle_filled(c, 12.0, t.raised.gamma_multiply(k));
     icons::paint(ui.painter(), icons::square(c, 15.0 * press(ui, &resp)), Icon::Plus, t.muted.lerp_to_gamma(t.text, k));
     focus_ring(ui, t, &resp, 15);
     resp.on_hover_text(label)

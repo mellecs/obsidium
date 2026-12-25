@@ -260,6 +260,19 @@ fn light_and_narrow() {
     shot(&mut h, "narrow");
 }
 
+/// Every icon must exist in both weights of the bundled font.
+#[test]
+fn icons_exist() {
+    use obsidianrust::ui::icons::{Icon, font};
+    let d = vault();
+    let h = app(d.path());
+    for i in Icon::ALL {
+        for filled in [false, true] {
+            assert!(h.ctx.fonts_mut(|f| f.has_glyph(&font(16.0, filled), i.glyph())), "{i:?} filled={filled}");
+        }
+    }
+}
+
 /// Glass works in both appearances and with every backdrop, and is remembered.
 #[test]
 fn glass_mode() {

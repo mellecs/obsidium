@@ -303,6 +303,14 @@ pub fn install_fonts(ctx: &egui::Context, s: &Settings) {
         list.extend(tail.clone());
         f.families.insert(family, list);
     }
+    let icons: [(&str, &'static [u8]); 2] = [
+        (super::icons::OUTLINE, include_bytes!("../../assets/fonts/Phosphor.ttf")),
+        (super::icons::FILLED, include_bytes!("../../assets/fonts/Phosphor-Fill.ttf")),
+    ];
+    for (n, bytes) in icons {
+        f.font_data.insert(n.into(), Arc::new(FontData::from_static(bytes)));
+        f.families.insert(named(n), vec![n.into()]);
+    }
     ctx.set_fonts(f);
 }
 

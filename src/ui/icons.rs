@@ -1,199 +1,131 @@
-//! Lucide icons (ISC), drawn from their own SVG outlines so they stay sharp at any size.
-use eframe::egui::{Color32, Painter, Pos2, Rect, Shape, Stroke, emath::Rot2, pos2, vec2};
-use kurbo::{BezPath, Circle, Line, PathEl, RoundedRect, Shape as _};
-use regex::Regex;
-use std::sync::{LazyLock, OnceLock};
+//! Icons from the bundled Phosphor family (MIT): outlined by default, filled when active.
+use eframe::egui::{emath::Rot2, epaint::TextShape};
+use eframe::egui::{Align2, Color32, FontFamily, FontId, Painter, Pos2, Rect, Stroke, pos2, vec2};
+
+pub const OUTLINE: &str = "icons";
+pub const FILLED: &str = "icons-fill";
 
 macro_rules! icons {
-    ($($name:ident = $file:literal;)*) => {
+    ($($name:ident = $code:literal;)*) => {
         #[derive(Clone, Copy, PartialEq, Eq, Debug)]
         pub enum Icon { $($name),* }
         impl Icon {
             pub const ALL: &[Icon] = &[$(Icon::$name),*];
-            fn svg(self) -> &'static str {
-                match self { $(Icon::$name => include_str!(concat!("../../assets/icons/", $file, ".svg"))),* }
-            }
+            /// Same code point in both weights.
+            pub const fn glyph(self) -> char { match self { $(Icon::$name => $code),* } }
         }
     };
 }
 
+// Code points come from the `style.css` of @phosphor-icons/web 2.1.2.
 icons! {
-    Sidebar = "panel-left";
-    Inspector = "panel-right";
-    Split = "columns-2";
-    Search = "search";
-    Note = "file-text";
-    Folder = "folder";
-    FolderOpen = "folder-open";
-    FolderPlus = "folder-plus";
-    Tag = "tag";
-    Bookmark = "bookmark";
-    Plus = "plus";
-    Close = "x";
-    Minimize = "minus";
-    Maximize = "square";
-    ChevronRight = "chevron-right";
-    ChevronDown = "chevron-down";
-    ChevronLeft = "chevron-left";
-    Graph = "waypoints";
-    Canvas = "layout-dashboard";
-    Sliders = "sliders-horizontal";
-    Settings = "settings";
-    Command = "terminal";
-    Calendar = "calendar";
-    Compose = "square-pen";
-    Book = "book-open";
-    Pencil = "pencil";
-    More = "ellipsis";
-    Image = "image";
-    Link = "link";
-    Outline = "list";
-    Info = "info";
-    File = "file";
-    Trash = "trash-2";
-    Check = "check";
-    Success = "circle-check";
-    Warning = "triangle-alert";
-    Bold = "bold";
-    Italic = "italic";
-    Strike = "strikethrough";
-    Highlight = "highlighter";
-    Code = "code";
-    Tasks = "list-todo";
-    Quote = "text-quote";
-    Heading = "heading";
-    History = "history";
-    Reset = "rotate-ccw";
-    Brush = "palette";
-    Shuffle = "shuffle";
-    Vault = "library";
-    Template = "layout-template";
-    Theme = "moon";
-    Glass = "droplet";
-    Export = "share";
-    Copy = "copy";
-    Save = "save";
-    Focus = "maximize";
-    Collapse = "chevrons-down-up";
-    Tip = "lightbulb";
-    Danger = "flame";
-    Bug = "bug";
-    Question = "circle-question-mark";
+    Sidebar = '\u{ec24}';
+    Split = '\u{e870}';
+    Search = '\u{e30c}';
+    Note = '\u{e23a}';
+    Folder = '\u{e24a}';
+    FolderOpen = '\u{e256}';
+    FolderPlus = '\u{e258}';
+    Tag = '\u{e478}';
+    Bookmark = '\u{e0ea}';
+    Plus = '\u{e3d4}';
+    Close = '\u{e4f6}';
+    Minimize = '\u{e32a}';
+    Maximize = '\u{e45e}';
+    ChevronRight = '\u{e13a}';
+    ChevronDown = '\u{e136}';
+    ChevronLeft = '\u{e138}';
+    Graph = '\u{eb58}';
+    Canvas = '\u{e6ec}';
+    Sliders = '\u{e434}';
+    Settings = '\u{e272}';
+    Command = '\u{eae8}';
+    Calendar = '\u{e10a}';
+    Compose = '\u{e34c}';
+    Book = '\u{e0e6}';
+    Pencil = '\u{e3b4}';
+    More = '\u{e1fe}';
+    Image = '\u{e2ca}';
+    Link = '\u{e2e6}';
+    Outline = '\u{e2f2}';
+    Info = '\u{e2ce}';
+    File = '\u{e230}';
+    Trash = '\u{e4a6}';
+    Check = '\u{e182}';
+    Warning = '\u{e4e0}';
+    Bold = '\u{e5be}';
+    Italic = '\u{e5c0}';
+    Strike = '\u{e5c2}';
+    Highlight = '\u{e632}';
+    Code = '\u{e1bc}';
+    Tasks = '\u{eadc}';
+    Quote = '\u{e660}';
+    Heading = '\u{e6ba}';
+    History = '\u{e1a0}';
+    Reset = '\u{e038}';
+    Brush = '\u{e6f0}';
+    Shuffle = '\u{e422}';
+    Vault = '\u{e76e}';
+    Template = '\u{e0f8}';
+    Theme = '\u{e330}';
+    Glass = '\u{e466}';
+    Export = '\u{eaf0}';
+    Copy = '\u{e1ca}';
+    Save = '\u{e248}';
+    Focus = '\u{e626}';
+    Collapse = '\u{e09a}';
+    TaskOpen = '\u{e45e}';
+    TaskDone = '\u{e186}';
+    Success = '\u{e184}';
+    Tip = '\u{e2dc}';
+    Danger = '\u{e242}';
+    Bug = '\u{e5f4}';
+    Question = '\u{e3e8}';
 }
 
-/// A continuous stroke on the 24-unit grid. `corners` are the points where it turns sharply.
-struct Path {
-    points: Vec<Pos2>,
-    corners: Vec<Pos2>,
-    closed: bool,
-}
-
-/// The elements Lucide uses: paths, circles, rectangles and lines.
-fn parse(svg: &str) -> Vec<Path> {
-    static ELEMENT: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"<(path|circle|rect|line)\s([^>]*)>").unwrap());
-    static ATTR: LazyLock<Regex> = LazyLock::new(|| Regex::new(r#"([a-z0-9]+)="([^"]*)""#).unwrap());
-    let mut out = vec![];
-    for e in ELEMENT.captures_iter(svg) {
-        let get = |n: &str| ATTR.captures_iter(e.get(2).unwrap().as_str()).find(|a| &a[1] == n).map(|a| a.get(2).unwrap().as_str());
-        let num = |n: &str| get(n).and_then(|v| v.parse::<f64>().ok()).unwrap_or(0.0);
-        let path = match &e[1] {
-            "path" => BezPath::from_svg(get("d").unwrap_or("")).unwrap_or_default(),
-            "circle" => Circle::new((num("cx"), num("cy")), num("r")).to_path(0.01),
-            "line" => Line::new((num("x1"), num("y1")), (num("x2"), num("y2"))).to_path(0.01),
-            _ => RoundedRect::new(num("x"), num("y"), num("x") + num("width"), num("y") + num("height"), num("rx")).to_path(0.01),
-        };
-        flatten(&path, &mut out);
-    }
-    out
-}
-
-fn flatten(path: &BezPath, out: &mut Vec<Path>) {
-    let first = out.len();
-    kurbo::flatten(path, 0.02, |el| match el {
-        PathEl::MoveTo(p) => out.push(Path { points: vec![pos2(p.x as f32, p.y as f32)], corners: vec![], closed: false }),
-        PathEl::LineTo(p) => {
-            let p = pos2(p.x as f32, p.y as f32);
-            if let Some(o) = out[first..].last_mut() && o.points.last().is_none_or(|q| q.distance(p) > 1e-3) {
-                o.points.push(p);
-            }
-        }
-        PathEl::ClosePath => {
-            if let Some(o) = out[first..].last_mut() {
-                o.closed = true;
-            }
-        }
-        _ => {}
-    });
-    for o in &mut out[first..] {
-        if o.points.len() > 2 && o.points[0].distance(o.points[o.points.len() - 1]) < 1e-3 {
-            o.points.pop();
-            o.closed = true;
-        }
-        let n = o.points.len();
-        for i in 0..n {
-            let end = !o.closed && (i == 0 || i == n - 1);
-            let turn = || {
-                let (a, b, c) = (o.points[(i + n - 1) % n], o.points[i], o.points[(i + 1) % n]);
-                (b - a).normalized().dot((c - b).normalized()) < 0.8
-            };
-            if end || turn() {
-                o.corners.push(o.points[i]);
-            }
-        }
-    }
-}
-
-fn paths(icon: Icon) -> &'static [Path] {
-    static ALL: OnceLock<Vec<Vec<Path>>> = OnceLock::new();
-    &ALL.get_or_init(|| Icon::ALL.iter().map(|i| parse(i.svg())).collect())[icon as usize]
+pub fn font(size: f32, filled: bool) -> FontId {
+    FontId::new(size, FontFamily::Name(if filled { FILLED } else { OUTLINE }.into()))
 }
 
 pub fn paint(p: &Painter, rect: Rect, icon: Icon, color: Color32) {
-    paint_turned(p, rect, icon, color, 0.0);
+    paint_as(p, rect, icon, color, false);
+}
+
+pub fn paint_as(p: &Painter, rect: Rect, icon: Icon, color: Color32, filled: bool) {
+    // Bare strokes look uneven as small glyphs, so these are drawn on the pixel grid instead.
+    if matches!(icon, Icon::Close | Icon::Plus | Icon::Minimize) {
+        return strokes(p, rect, icon, color);
+    }
+    p.text(rect.center(), Align2::CENTER_CENTER, icon.glyph(), font(rect.width(), filled), color);
+}
+
+/// Thin arms with round ends, crossing exactly on a pixel.
+fn strokes(p: &Painter, rect: Rect, icon: Icon, color: Color32) {
+    let px = 1.0 / p.pixels_per_point();
+    let width = (rect.width() * 0.085).max(1.2 * px);
+    let c = pos2(p.round_to_pixel_center(rect.center().x), p.round_to_pixel_center(rect.center().y));
+    let arm = |k: f32| (rect.width() * k / px).round() * px;
+    let (x, y) = (arm(0.24), arm(0.33));
+    let lines: &[_] = match icon {
+        Icon::Close => &[vec2(x, x), vec2(x, -x)],
+        Icon::Plus => &[vec2(y, 0.0), vec2(0.0, y)],
+        _ => &[vec2(y, 0.0)],
+    };
+    for d in lines {
+        p.line_segment([c - *d, c + *d], Stroke::new(width, color));
+        p.circle_filled(c - *d, width / 2.0, color);
+        p.circle_filled(c + *d, width / 2.0, color);
+    }
 }
 
 /// Turned `angle` radians around its centre.
-pub fn paint_turned(p: &Painter, rect: Rect, icon: Icon, color: Color32, angle: f32) {
-    let px = 1.0 / p.pixels_per_point();
-    let k = rect.width() / 24.0;
-    // Same visual weight as the text next to it, and never thinner than a pixel and a bit.
-    let stroke = Stroke::new((1.8 * k).max(1.25 * px), color);
-    let snap = |v: f32| (v / px).round() * px;
-    let c = pos2(snap(rect.center().x), snap(rect.center().y));
-    let turn = Rot2::from_angle(angle);
-    let at = |q: &Pos2| c + turn * (vec2(q.x - 12.0, q.y - 12.0) * k);
-    for path in paths(icon) {
-        // Round caps and joins, which epaint does not draw.
-        for q in &path.corners {
-            p.circle_filled(at(q), stroke.width / 2.0, color);
-        }
-        let pts: Vec<Pos2> = path.points.iter().map(at).collect();
-        match (pts.len(), path.closed) {
-            (0 | 1, _) => {}
-            (_, true) => drop(p.add(Shape::closed_line(pts, stroke))),
-            _ => drop(p.add(Shape::line(pts, stroke))),
-        }
-    }
+pub fn paint_turned(p: &Painter, rect: Rect, icon: Icon, color: Color32, filled: bool, angle: f32) {
+    let g = p.layout_no_wrap(icon.glyph().into(), font(rect.width(), filled), color);
+    let at = rect.center() - Rot2::from_angle(angle) * (g.size() / 2.0);
+    p.add(TextShape::new(at, g, color).with_angle(angle));
 }
 
 /// Square of side `size` centred on `c`.
 pub fn square(c: Pos2, size: f32) -> Rect {
     Rect::from_center_size(c, vec2(size, size))
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// Every element of every file is understood and stays on the grid.
-    #[test]
-    fn icons_parse() {
-        for i in Icon::ALL {
-            let elements = i.svg().matches("/>").count();
-            assert!(elements > 0 && paths(*i).len() >= elements, "{i:?}");
-            for p in paths(*i) {
-                assert!(p.points.iter().all(|q| (0.0..=24.0).contains(&q.x) && (0.0..=24.0).contains(&q.y)), "{i:?}");
-            }
-        }
-    }
 }

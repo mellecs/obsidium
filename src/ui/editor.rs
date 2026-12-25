@@ -2,6 +2,7 @@
 //!
 //! The galley always has as many characters as the text: markers are hidden by
 //! shrinking them, never by removing them, so cursor indices always match.
+use super::icons::Icon;
 use super::theme::{self, Theme};
 use crate::core::parse::{self, HEADING, INLINE_CODE, MDLINK, TAG, TASK, WIKI};
 use eframe::egui::{Color32, FontId, Stroke, TextFormat, text::LayoutJob};
@@ -106,7 +107,7 @@ pub fn job(text: &str, o: &Opts) -> LayoutJob {
                 set(&mut fl, a..b, ACCENT);
                 if !active {
                     let done = &c[2] != " ";
-                    subst.push((a, if done { '☑' } else { '☐' }));
+                    subst.push((a, if done { Icon::TaskDone.glyph() } else { Icon::TaskOpen.glyph() }));
                     set(&mut fl, a + 1..b, HIDE);
                     // With the checkbox visible the bullet is redundant.
                     if let Some(l) = R_LIST.captures(line) {
@@ -200,10 +201,8 @@ pub fn job(text: &str, o: &Opts) -> LayoutJob {
                 }
             }
             let mut fmt = format(f, level, o);
-            if matches!(sub, Some('☑' | '☐')) {
-                // Only holds the place: `note.rs` draws a real checkbox over it.
-                fmt.color = Color32::TRANSPARENT;
-                fmt.strikethrough = Stroke::NONE;
+            if sub.is_some_and(|c| c >= '\u{e000}') {
+                fmt.font_id = super::icons::font(o.size * 1.15, full.as_bytes().get(i + 1).is_some_and(|b| *b != b' '));
             }
             match sub {
                 Some(c) => job.append(c.encode_utf8(&mut [0; 4]), 0.0, fmt),

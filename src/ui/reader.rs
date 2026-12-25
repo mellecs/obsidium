@@ -482,7 +482,7 @@ impl<'a> Reader<'a> {
                     let mut open = ui.data(|d| d.get_temp(id)).unwrap_or(fold.unwrap_or(true));
                     ui.horizontal(|ui| {
                         let (r, _) = ui.allocate_exact_size(vec2(s.size * 1.3, s.size * 1.5), Sense::hover());
-                        super::icons::paint(ui.painter(), super::icons::square(r.center(), s.size * 1.25), icon, col);
+                        super::icons::paint_as(ui.painter(), super::icons::square(r.center(), s.size * 1.25), icon, col, true);
                         if fold.is_some()
                             && super::widgets::icon_button(ui, s.theme, if open { Icon::ChevronDown } else { Icon::ChevronRight }, "Fold or Unfold", false).clicked()
                         {
@@ -547,7 +547,13 @@ impl<'a> Reader<'a> {
                 let (r, resp) = ui.allocate_exact_size(vec2(w, s * 1.5), sense);
                 resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::CheckBox, true, done, "Task"));
                 let b = super::icons::square(r.right_center() - vec2(s * 0.55, 0.0), s * 1.05);
-                super::widgets::checkbox(ui.painter(), self.theme, b, done, resp.hovered() || resp.has_focus());
+                if done {
+                    ui.painter().rect_filled(b, s * 0.3, self.theme.accent_fill);
+                    super::icons::paint(ui.painter(), b.shrink(s * 0.1), Icon::Check, Color32::WHITE);
+                } else {
+                    let col = if resp.hovered() || resp.has_focus() { self.theme.accent } else { self.theme.muted };
+                    ui.painter().rect_stroke(b, s * 0.3, Stroke::new(1.5, col), egui::StrokeKind::Inside);
+                }
                 if resp.clicked() {
                     self.acts.push(Act::Task(at));
                 }

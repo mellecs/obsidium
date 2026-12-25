@@ -69,8 +69,7 @@ fn cmd_icon(c: &str) -> Icon {
         "graph" => Icon::Graph,
         "split" => Icon::Split,
         "toggle-reading" => Icon::Book,
-        "toggle-sidebar" => Icon::Sidebar,
-        "toggle-inspector" => Icon::Inspector,
+        "toggle-sidebar" | "toggle-inspector" => Icon::Sidebar,
         "settings" => Icon::Settings,
         "toggle-live" => Icon::Sliders,
         "bookmark" => Icon::Bookmark,
@@ -169,7 +168,7 @@ impl App {
                 if !vault {
                     return;
                 }
-                if icon_button(ui, &t, Icon::Inspector, "Show or Hide Inspector", inspector).clicked() {
+                if w::icon_button_flipped(ui, &t, Icon::Sidebar, "Show or Hide Inspector", inspector).clicked() {
                     run = Some("toggle-inspector");
                 }
                 // Every command, grouped, for people who don't use shortcuts.
@@ -760,7 +759,7 @@ impl App {
                     if resp.has_focus() {
                         ui.painter().rect_stroke(r, 15.0, Stroke::new(2.0, t.accent), StrokeKind::Inside);
                     }
-                    icons::paint(ui.painter(), icons::square(r.left_center() + vec2(17.0, 0.0), 16.0), kind_icon(&tab.path), if on { t.accent } else { t.muted });
+                    icons::paint_as(ui.painter(), icons::square(r.left_center() + vec2(17.0, 0.0), 16.0), kind_icon(&tab.path), if on { t.accent } else { t.muted }, on);
                     ui.painter().galley(pos2(r.left() + 29.0, r.center().y - g.size().y / 2.0), g, t.text);
                     let cr = icons::square(r.right_center() - vec2(14.0, 0.0), 20.0);
                     let x = ui.interact(cr, ui.scope_id().with(("close", tab.id)), Sense::click());

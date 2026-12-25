@@ -2,13 +2,13 @@
 use super::app::*;
 use super::canvas::CanvasView;
 use super::editor::{self, Complete};
-use super::icons::{self, Icon};
+use super::icons::Icon;
 use super::reader::{Act, Dest, Reader};
 use super::theme;
 use super::widgets::{self, row};
 use crate::core::parse;
 use crate::core::{fuzzy, stem};
-use eframe::egui::{self, Align, Color32, Key, Modifiers, RichText, ScrollArea, TextEdit, Ui, text::CCursor, text_selection::CCursorRange, vec2};
+use eframe::egui::{self, Align, Key, Modifiers, RichText, ScrollArea, TextEdit, Ui, text::CCursor, text_selection::CCursorRange, vec2};
 use serde_yaml_ng::Value;
 use std::ops::Range;
 
@@ -314,19 +314,6 @@ impl App {
                     .hint_text("Start writing. Type [[ to link a note or # to add a tag.")
                     .layouter(&mut layouter)
                     .show(ui);
-                // Task boxes: the layout leaves a transparent character in their place. A box typed
-                // by the person is visible text and stays as it is.
-                let is_box = |c: &char| matches!(c, '☑' | '☐');
-                let job = &out.galley.job;
-                let ours = job.sections.iter().flat_map(|s| {
-                    let text = &job.text[s.byte_range.start.0..s.byte_range.end.0];
-                    text.chars().filter(is_box).map(|_| s.format.color == Color32::TRANSPARENT)
-                });
-                let glyphs = out.galley.rows.iter().flat_map(|r| r.glyphs.iter().map(move |g| (r.pos, g))).filter(|g| is_box(&g.1.chr));
-                for ((at, g), _) in glyphs.zip(ours).filter(|x| x.1) {
-                    let r = g.logical_rect().translate(at.to_vec2() + out.galley_pos.to_vec2());
-                    widgets::checkbox(ui.painter(), &self.theme, icons::square(r.center(), size * 1.02), g.chr == '☑', false);
-                }
                 let resp = &out.response.response;
                 if resp.clicked() && let Some(p) = resp.interact_pointer_pos() {
                     clicked = Some((out.galley.cursor_from_pos(p - out.galley_pos).index.0, ui.input(|i| i.modifiers.command)));
