@@ -5,8 +5,6 @@
 A linked Markdown notes app for Linux, written entirely in Rust with egui. It works on plain
 folders of `.md` files: no database, no account, no network access.
 
-[![Watch the trailer](docs/trailer.jpg)](https://github.com/mellecs/obsidium/releases/download/v0.1.2/obsidium-trailer.mp4)
-
 ![Glass appearance](docs/glass.png)
 
 An independent project with its own design. Not affiliated with Obsidian.
