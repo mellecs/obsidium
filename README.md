@@ -80,6 +80,11 @@ Keys: `bg panel float raised border text muted accent accent_fill link mark dang
 - `tests/ui.rs`: drives the whole interface without a window.
   `OBSIDIUM_SHOTS=<folder>` saves screenshots.
 
+## License
+
+Obsidium is under the [MIT License](LICENSE). Bundled work keeps its own: the colour themes as listed
+in `assets/themes.json`, and the fonts and icons below.
+
 Bundles the Inter typeface under the SIL Open Font License (`assets/fonts/Inter-LICENSE.txt`)
 and Phosphor Icons under the MIT License (`assets/fonts/Phosphor-LICENSE.txt`),
 with two icons from Lucide under the ISC License (`assets/Lucide-LICENSE.txt`).

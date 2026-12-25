@@ -3,6 +3,7 @@ name = "obsidium"
 version = "0.1.1"
 edition = "2024"
 description = "A linked Markdown notes app for Linux"
+license = "MIT"
 repository = "https://github.com/mellecs/obsidium"
 
 [dependencies]

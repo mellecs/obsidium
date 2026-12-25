@@ -17,7 +17,7 @@ rm -rf "$dir"
 install -Dm755 "target/$target/release/obsidium" "$dir/usr/bin/obsidium"
 install -Dm644 assets/obsidium.desktop "$dir/usr/share/applications/obsidium.desktop"
 install -Dm644 assets/obsidium.png "$dir/usr/share/icons/hicolor/512x512/apps/obsidium.png"
-for f in assets/fonts/*LICENSE.txt assets/Lucide-LICENSE.txt; do
+for f in LICENSE assets/fonts/*LICENSE.txt assets/Lucide-LICENSE.txt; do
     install -Dm644 "$f" "$dir/usr/share/doc/obsidium/$(basename "$f")"
 done
 cp assets/obsidium.desktop assets/obsidium.png "$dir/"
