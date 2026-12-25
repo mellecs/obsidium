@@ -403,7 +403,8 @@ impl Vault {
 
     /// First free path: `Name.md`, `Name 1.md`…
     pub fn free_path(&self, folder: &str, name: &str, ext: &str) -> String {
-        let mk = |n: String| join(folder, &format!("{n}.{ext}"));
+        let dot = if ext.is_empty() { "" } else { "." };
+        let mk = |n: String| join(folder, &format!("{n}{dot}{ext}"));
         let free = |p: &String| self.abs(p).is_ok_and(|a| !a.exists());
         let first = mk(name.to_string());
         if free(&first) || self.abs(&first).is_err() {
@@ -452,7 +453,8 @@ impl Vault {
             })
             .collect();
         let map: HashMap<&str, &str> = moved.iter().map(|(a, b)| (a.as_str(), b.as_str())).collect();
-        // Resolve links against the previous state.
+        // Resolve every link against the previous state: a new name can also capture links meant for
+        // another note.
         let mut edits: Vec<(String, Vec<(Link, String)>)> = vec![];
         for (p, f) in &self.files {
             let hits: Vec<_> = f
@@ -462,9 +464,8 @@ impl Vault {
                 .filter(|l| !l.target.is_empty())
                 .filter_map(|l| {
                     let t = self.resolve(&l.target, p)?;
-                    let relative = !l.wiki && map.contains_key(p.as_str());
                     let new = map.get(t.as_str()).map(|s| s.to_string());
-                    (new.is_some() || relative).then(|| (l.clone(), new.unwrap_or(t)))
+                    Some((l.clone(), new.unwrap_or(t)))
                 })
                 .collect();
             if !hits.is_empty() {
@@ -475,27 +476,47 @@ impl Vault {
             std::fs::create_dir_all(d)?;
         }
         std::fs::rename(&a, &b)?;
+        // The stored versions follow the note. Losing them must not undo the rename.
+        let (old, new) = (self.history_dir(from), self.history_dir(to));
+        if old.is_dir() && !new.exists() {
+            let _ = new.parent().map_or(Ok(()), std::fs::create_dir_all).and_then(|_| std::fs::rename(&old, &new));
+        }
         self.refresh();
         for (p, hits) in edits {
             let Some(f) = self.files.get(&p) else { continue };
             let text = if f.kind == Kind::Canvas {
-                super::canvas::retarget(&f.text, &map)
+                super::canvas::retarget(&f.text, &map, |card| {
+                    // Links of a card carry no range: pair them with the text by target.
+                    let links = parse::links(card).into_iter().filter_map(|l| {
+                        let to = hits.iter().find(|h| h.0.target == l.target)?.1.clone();
+                        Some((l, to))
+                    });
+                    self.relink(card, &links.collect::<Vec<_>>(), &p)
+                })
             } else {
-                let mut text = f.text.clone();
-                for (l, target) in hits.iter().rev() {
-                    // Leave it alone if it still resolves the same.
-                    if self.resolve(&l.target, &p).as_deref() == Some(target) {
-                        continue;
-                    }
-                    text.replace_range(l.range.clone(), &self.render_link(l, target, &p));
-                }
-                text
+                self.relink(&f.text, &hits, &p)
             };
             if text != f.text {
                 self.write(&p, &text)?;
             }
         }
         Ok(moved)
+    }
+
+    /// Rewrites the links that no longer lead to their target.
+    fn relink(&self, text: &str, links: &[(Link, String)], from: &str) -> String {
+        let mut out = text.to_string();
+        for (l, target) in links.iter().rev() {
+            if self.resolve(&l.target, from).as_deref() != Some(target) {
+                let mut new = self.render_link(l, target, from);
+                // Inside a table the pipe is escaped.
+                if l.wiki && text[l.range.clone()].contains("\\|") {
+                    new = new.replacen('|', "\\|", 1);
+                }
+                out.replace_range(l.range.clone(), &new);
+            }
+        }
+        out
     }
 
     fn render_link(&self, l: &Link, target: &str, from: &str) -> String {
@@ -675,5 +696,34 @@ mod tests {
         v.snapshot("a.md", "v1", 300).unwrap();
         v.snapshot("a.md", "v2", 300).unwrap();
         assert_eq!(v.snapshots("a.md").len(), 1);
+    }
+
+    #[test]
+    fn rename_keeps_tables_history_and_other_links() {
+        let (_d, mut v) = vault(&[
+            ("T.md", "|a|\n|-|\n|[[B\\|x]]|\n"),
+            ("B.md", ""),
+            ("a/N.md", ""),
+            ("R.md", "[[N]]"),
+            ("X.md", ""),
+            ("c.canvas", r#"{"nodes":[{"id":"1","type":"text","text":"See [[B]] and [[X|y]]","x":0,"y":0,"width":1,"height":1}],"edges":[]}"#),
+        ]);
+        v.snapshot("B.md", "old", 300).unwrap();
+        v.rename("B.md", "sub/C.md").unwrap();
+        assert_eq!(v.files["T.md"].text, "|a|\n|-|\n|[[C\\|x]]|\n");
+        assert_eq!(v.snapshots("sub/C.md").len(), 1);
+        assert!(v.snapshots("B.md").is_empty());
+        assert!(v.files["c.canvas"].text.contains("See [[C]] and [[X|y]]"));
+        // The new name must not capture links meant for another note.
+        v.rename("X.md", "N.md").unwrap();
+        assert_eq!(v.resolve(&v.files["R.md"].meta.links[0].target, "R.md").unwrap(), "a/N.md");
+        assert!(v.files["c.canvas"].text.contains("[[N|y]]"));
+    }
+
+    #[test]
+    fn free_path_without_extension() {
+        let (_d, v) = vault(&[("Makefile", "")]);
+        assert_eq!(v.free_path("", "LICENSE", ""), "LICENSE");
+        assert_eq!(v.free_path("", "Makefile", ""), "Makefile 1");
     }
 }

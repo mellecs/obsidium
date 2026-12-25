@@ -463,3 +463,53 @@ fn text_survives_a_new_font_texture() {
     let ink = (350..950).flat_map(|x| (120..600).map(move |y| (x, y))).filter(|(x, y)| i.get_pixel(*x, *y).0[0] < 110).count();
     assert!(ink > 2000, "only {ink} dark pixels of text");
 }
+
+#[test]
+fn completion_only_while_typing() {
+    let d = vault();
+    let mut h = app(d.path());
+    cmd(&mut h, "new-note");
+    write(&mut h, "[[Ideas]] a");
+    key(&mut h, Modifiers::NONE, Key::Enter);
+    write(&mut h, "bbbb");
+    // Crossing a link with the arrows must not open the list, which would take them.
+    key(&mut h, Modifiers::NONE, Key::ArrowUp);
+    key(&mut h, Modifiers::NONE, Key::ArrowDown);
+    write(&mut h, "z");
+    assert!(text(&mut h, "Untitled.md").starts_with("[[Ideas]] a\n"));
+
+    // Completing inside a link replaces all of it.
+    cmd(&mut h, "new-note");
+    write(&mut h, "[[Ideas]]");
+    for _ in 0..4 {
+        key(&mut h, Modifiers::NONE, Key::ArrowLeft);
+    }
+    write(&mut h, "a");
+    key(&mut h, Modifiers::NONE, Key::Enter);
+    assert_eq!(text(&mut h, "Untitled 1.md"), "[[Ideas]]");
+}
+
+#[test]
+fn typing_with_find_open() {
+    let d = vault();
+    std::fs::write(d.path().join("Accents.md"), "é").unwrap();
+    let mut h = app(d.path());
+    click(&mut h, "Accents");
+    cmd(&mut h, "find");
+    write(&mut h, "é");
+    cmd(&mut h, "bold");
+    key(&mut h, Modifiers::COMMAND, Key::Home);
+    write(&mut h, "a");
+    assert!(text(&mut h, "Accents.md").starts_with('a'));
+}
+
+#[test]
+fn saves_without_history() {
+    let d = vault();
+    std::fs::create_dir_all(d.path().join(".obsidium")).unwrap();
+    std::fs::write(d.path().join(".obsidium/history"), "not a folder").unwrap();
+    let mut h = app(d.path());
+    click(&mut h, "Home");
+    cmd(&mut h, "bold");
+    save(&mut h);
+}

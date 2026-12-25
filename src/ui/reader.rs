@@ -373,8 +373,8 @@ fn callout(mut b: Vec<Block>) -> Block {
     }
     title.retain(|s| !matches!(s, Span::Text(t, ..) if t.is_empty()));
     if title.is_empty() {
-        let mut k = kind.clone();
-        k[..1].make_ascii_uppercase();
+        let mut k = kind.chars();
+        let k = k.next().map(|c| c.to_uppercase().collect::<String>() + k.as_str()).unwrap_or_default();
         title.push(Span::Text(k, 0, None));
     }
     b.remove(0);
@@ -849,5 +849,11 @@ mod tests {
     fn export_escapes_html() {
         let h = html("<t>", "<script>x</script>\n\nhello");
         assert!(!h.contains("<script>") && h.contains("&lt;t&gt;"));
+    }
+
+    #[test]
+    fn callout_kind_with_accents() {
+        let b = blocks("> [!índice]\n> x");
+        assert!(matches!(&b[0], Block::Callout { kind, .. } if kind == "índice"), "{b:#?}");
     }
 }

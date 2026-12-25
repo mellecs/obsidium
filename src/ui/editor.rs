@@ -38,6 +38,8 @@ re!(R_MATH2, r"\$\$(.+?)\$\$");
 re!(R_COMMENT, r"%%.*?%%");
 re!(R_LIST, r"^(\s*)([-*+]|\d+[.)])(\s+)");
 re!(R_QUOTE, r"^(\s*>\s?)+");
+re!(R_CALLOUT, r"^(\[!)[\w-]+[^\]]*(\][+-]?[ \t]*)");
+re!(R_ESCAPE, r"\\[\\`*_~=$#%\[\]]");
 
 pub struct Opts<'a> {
     pub theme: &'a Theme,
@@ -90,6 +92,19 @@ pub fn job(text: &str, o: &Opts) -> LayoutJob {
                 if !active {
                     subst.extend(line[..q.end()].match_indices('>').map(|(i, _)| (i, '▎')));
                 }
+                if let Some(c) = R_CALLOUT.captures(&line[q.end()..]) {
+                    let at = |r: Range<usize>| q.end() + r.start..q.end() + r.end;
+                    let (all, open, close) = (at(c.get(0).unwrap().range()), at(c.get(1).unwrap().range()), at(c.get(2).unwrap().range()));
+                    set(&mut fl, q.end()..line.len(), BOLD | ACCENT);
+                    // Without a title of its own, the kind takes its place.
+                    if all.end < line.len() {
+                        set(&mut fl, all.clone(), mark);
+                    } else {
+                        set(&mut fl, open, mark);
+                        set(&mut fl, close, mark);
+                    }
+                    m[all].fill(b' ');
+                }
             }
             if let Some(c) = R_LIST.captures(line) {
                 let g = c.get(2).unwrap();
@@ -123,6 +138,10 @@ pub fn job(text: &str, o: &Opts) -> LayoutJob {
                 set(&mut fl, r.clone(), CODE);
                 set(&mut fl, r.start..r.start + t, mark);
                 set(&mut fl, r.end - t..r.end, mark);
+                m[r].fill(b' ');
+            }
+            for r in R_ESCAPE.find_iter(&txt(&m)).map(|x| x.range()).collect::<Vec<_>>() {
+                set(&mut fl, r.start..r.start + 1, mark);
                 m[r].fill(b' ');
             }
             for r in R_COMMENT.find_iter(&txt(&m)).map(|x| x.range()).collect::<Vec<_>>() {
@@ -164,6 +183,10 @@ pub fn job(text: &str, o: &Opts) -> LayoutJob {
                 (&R_MARK, MARK, 2),
             ] {
                 for r in re.find_iter(&txt(&m)).map(|x| x.range()).collect::<Vec<_>>() {
+                    // `$5-$6` are prices.
+                    if f == MATH && line.as_bytes().get(r.end).is_some_and(u8::is_ascii_digit) {
+                        continue;
+                    }
                     set(&mut fl, r.start + w..r.end - w, f);
                     set(&mut fl, r.start..r.start + w, mark);
                     set(&mut fl, r.end - w..r.end, mark);
@@ -185,7 +208,10 @@ pub fn job(text: &str, o: &Opts) -> LayoutJob {
         }
         while fi < o.find.len() && o.find[fi].start < pos {
             let r = &o.find[fi];
-            set(&mut fl, r.start.max(start) - start..r.end.min(pos) - start, FIND);
+            // The text may have changed after the search, on this same frame.
+            if text.is_char_boundary(r.start) && text.is_char_boundary(r.end.min(pos)) {
+                set(&mut fl, r.start.max(start) - start..r.end.min(pos) - start, FIND);
+            }
             fi += 1;
         }
         // Group bytes sharing a style.
@@ -384,6 +410,20 @@ pub enum Complete {
     Tag(String),
 }
 
+/// Where the text a link completion replaces ends, and what to write after the new target.
+pub fn complete_end<'a>(text: &str, b: usize, tail: &'a str) -> (usize, &'a str) {
+    let rest = &text[b..];
+    let Some(i) = rest.find(['[', ']', '|', '#', '\n']) else { return (b, tail) };
+    let line = rest.lines().next().unwrap_or("");
+    let closed = line.find("]]").is_some_and(|z| line.find("[[").is_none_or(|o| z < o));
+    match &rest[i..] {
+        r if r.starts_with("]]") => (b + i + 2, tail),
+        // The heading or the shown text stays, with the backslash a table needs.
+        r if closed && r.starts_with(['|', '#']) => (b + rest[..i].trim_end_matches('\\').len(), ""),
+        _ => (b, tail),
+    }
+}
+
 /// What is being typed right before the cursor, and from which character.
 pub fn completing(text: &str, cur: usize) -> Option<(usize, Complete)> {
     let b = byte(text, cur);
@@ -466,5 +506,30 @@ mod tests {
         assert_eq!(completing("[[A]] x", 7), None);
         assert_eq!(completing("# ", 2), None);
         assert_eq!(completing("```\n[[x\n```", 7), None);
+        assert_eq!(complete_end("[[Ab]] [[c]]", 3, "]]"), (6, "]]"));
+        assert_eq!(complete_end("[[Ab|c]]", 3, "]]"), (4, ""));
+        assert_eq!(complete_end("[[Ab\\|c]]", 3, "]]"), (4, ""));
+        assert_eq!(complete_end("[[A b [[c]]", 3, "]]"), (3, "]]"));
+    }
+
+    #[test]
+    fn outdated_matches_are_harmless() {
+        // Found in "é…", before a letter was typed in front.
+        let o = Opts { theme: &Theme::dark(), size: 16.0, live: true, active: None, find: std::slice::from_ref(&(0..2)) };
+        assert_eq!(job("aé", &o).text, "aé");
+    }
+
+    #[test]
+    fn callouts_and_escapes() {
+        let o = Opts { theme: &Theme::dark(), size: 16.0, live: true, active: None, find: &[] };
+        let shown = |t: &str| {
+            let j = job(t, &o);
+            let seen = j.sections.iter().filter(|s| s.format.font_id.size > 1.0);
+            seen.map(|s| &j.text[s.byte_range.start.0..s.byte_range.end.0]).collect::<String>()
+        };
+        assert_eq!(shown("> [!tip] Before"), "▎ Before");
+        assert_eq!(shown("> [!tip]"), "▎ tip");
+        assert_eq!(shown(r"\*no\*"), "*no*");
+        assert_eq!(shown("$5-$6"), "$5-$6");
     }
 }

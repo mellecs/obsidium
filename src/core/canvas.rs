@@ -96,14 +96,19 @@ pub fn links(s: &str) -> Vec<Link> {
     out
 }
 
-/// Updates file paths after a rename.
-pub fn retarget(s: &str, map: &HashMap<&str, &str>) -> String {
+/// Updates file paths after a rename, and the text of the cards with `relink`.
+pub fn retarget(s: &str, map: &HashMap<&str, &str>, relink: impl Fn(&str) -> String) -> String {
     let Ok(mut c) = Canvas::parse(s) else { return s.to_string() };
     let mut hit = false;
     for n in &mut c.nodes {
         if let Some(new) = n.file.as_deref().and_then(|f| map.get(f)) {
             n.file = Some(new.to_string());
             hit = true;
+        }
+        if let Some(t) = &mut n.text {
+            let new = relink(t);
+            hit |= new != *t;
+            *t = new;
         }
     }
     if hit { c.to_json() } else { s.to_string() }

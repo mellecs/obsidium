@@ -534,16 +534,27 @@ impl CanvasView {
     }
 
     /// JSON waiting to be written, if the content really changed.
-    pub fn pending(&mut self) -> Option<String> {
+    /// Whoever writes it sets `json` afterwards, so a failed write is tried again.
+    pub fn pending(&self) -> Option<String> {
         if self.error.is_some() || Canvas::parse(&self.json).ok().as_ref() == Some(&self.data) {
             return None;
         }
         let j = self.data.to_json();
         // With rounded coordinates the JSON can match even if the data differs.
-        if j == self.json {
-            return None;
-        }
-        self.json = j.clone();
-        Some(j)
+        (j != self.json).then_some(j)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn changes_stay_pending_until_saved() {
+        let mut c = CanvasView::new("{}");
+        c.add_text(pos2(0.0, 0.0));
+        assert!(c.pending().is_some());
+        // Asking must not mark them as saved.
+        assert!(c.pending().is_some());
     }
 }

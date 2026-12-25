@@ -103,6 +103,9 @@ impl App {
         }
         if let Some(j) = save {
             let r = v.write(path, &j);
+            if r.is_ok() {
+                c.json = j;
+            }
             self.check(r);
         }
     }
@@ -192,10 +195,12 @@ impl App {
         let mut st = TextEdit::load_state(&ctx, id).unwrap_or_default();
         let Some(mut text) = self.text(path).cloned() else { return };
         let original = text.clone();
+        let len = text.chars().count();
         let range = |st: &egui::text_edit::TextEditState| {
             st.cursor.char_range().map(|r| {
                 let r = r.as_sorted_char_range();
-                r.start.0..r.end.0
+                // The text may be shorter now, after a change by another app.
+                r.start.0.min(len)..r.end.0.min(len)
             })
         };
         if self.focus == pi && std::mem::take(&mut self.focus_editor) {
@@ -222,7 +227,8 @@ impl App {
 
         // Completion is decided before the editor receives any keys.
         let cur = range(&st).filter(|r| r.is_empty()).map(|r| r.start);
-        let comp = cur.filter(|_| focused).and_then(|c| editor::completing(&text, c));
+        // Moving through a link is not typing one: the list would take the arrow keys.
+        let comp = cur.filter(|c| focused && self.complete_at == Some((id, *c))).and_then(|c| editor::completing(&text, c));
         let comp = comp.filter(|c| self.complete_off != Some(c.0));
         let cands = comp.as_ref().map(|c| self.candidates(&c.1, path)).unwrap_or_default();
         let mut accept = None;
@@ -315,6 +321,9 @@ impl App {
                     .layouter(&mut layouter)
                     .show(ui);
                 let resp = &out.response.response;
+                if resp.changed() {
+                    self.complete_at = out.cursor_range.filter(|r| r.is_empty()).map(|r| (id, r.primary.index.0));
+                }
                 if resp.clicked() && let Some(p) = resp.interact_pointer_pos() {
                     clicked = Some((out.galley.cursor_from_pos(p - out.galley_pos).index.0, ui.input(|i| i.modifiers.command)));
                 }
@@ -367,11 +376,12 @@ impl App {
             let (a, b) = (editor::byte(&text, *at), editor::byte(&text, cur));
             let wiki = !matches!(c, Complete::Tag(_));
             let tail = if !wiki { " " } else { "]]" };
-            let b = if wiki && text[b..].starts_with("]]") { b + 2 } else { b };
+            let (b, tail) = if wiki { editor::complete_end(&text, b, tail) } else { (b, tail) };
             text.replace_range(a..b, &format!("{ins}{tail}"));
             let e = at + ins.chars().count() + tail.len();
             let mut st = TextEdit::load_state(&ctx, id).unwrap_or_default();
             set(&mut st, e..e);
+            self.complete_at = None;
             ctx.memory_mut(|m| m.request_focus(id));
             ctx.request_repaint();
             self.complete_sel = 0;

@@ -224,6 +224,8 @@ pub struct App {
     pub(super) font_probe: Option<Arc<Galley>>,
     pub(super) complete_sel: usize,
     pub(super) complete_off: Option<usize>,
+    /// Editor and cursor position right after typing; elsewhere there is no completion.
+    pub(super) complete_at: Option<(Id, usize)>,
     pub(super) toast: Option<(String, Instant)>,
     pub(super) watch: Option<Watch>,
     pub(super) dirty_at: Option<Instant>,
@@ -357,6 +359,7 @@ impl App {
             font_probe: None,
             complete_sel: 0,
             complete_off: None,
+            complete_at: None,
             toast: None,
             watch: None,
             dirty_at: None,
@@ -513,7 +516,8 @@ impl App {
                     conflict = Some(c);
                 }
             }
-            v.snapshot(path, &saved, 300)?;
+            // The note matters more than its history.
+            let _ = v.snapshot(path, &saved, 300);
             v.write(path, &text)
         })();
         match res {
@@ -541,10 +545,13 @@ impl App {
         let p: Vec<String> = self.docs.keys().cloned().collect();
         let mut ok = p.iter().fold(true, |ok, p| self.save(p) && ok);
         let pend: Vec<(String, String)> =
-            self.canvases.iter_mut().filter_map(|(p, c)| Some((p.clone(), c.pending()?))).collect();
+            self.canvases.iter().filter_map(|(p, c)| Some((p.clone(), c.pending()?))).collect();
         for (p, j) in pend {
             if let Some(v) = self.vault.as_mut() {
                 let r = v.write(&p, &j);
+                if r.is_ok() && let Some(c) = self.canvases.get_mut(&p) {
+                    c.json = j;
+                }
                 ok &= self.check(r).is_some();
             }
         }
@@ -590,7 +597,7 @@ impl App {
                 }
                 _ => {}
             }
-            if let Some(c) = self.canvases.get_mut(&p)
+            if let Some(c) = self.canvases.get(&p)
                 && let Some(f) = v.files.get(&p)
                 && f.text != c.json
                 && c.pending().is_none()
@@ -643,7 +650,8 @@ impl App {
         }
         if p.tabs.is_empty() && self.panes.len() > 1 {
             self.panes.remove(pane);
-            self.focus = self.focus.min(self.panes.len() - 1);
+            // The panes to its right move one place.
+            self.focus = (self.focus - (pane < self.focus) as usize).min(self.panes.len() - 1);
         }
         if !self.panes.iter().any(|p| p.tabs.iter().any(|x| x.path == t.path)) && self.save(&t.path) {
             self.docs.remove(&t.path);
@@ -724,6 +732,7 @@ impl App {
         let new = f(text, sel);
         st.cursor.set_char_range(Some(CCursorRange::two(CCursor::new(new.start), CCursor::new(new.end))));
         st.store(ctx, id);
+        self.complete_at = new.is_empty().then_some((id, new.start));
         ctx.memory_mut(|m| m.request_focus(id));
         self.touch(&path);
     }
@@ -1181,7 +1190,9 @@ impl App {
                     self.touch(&p);
                 }
                 Job::LinkMention(m, target) => {
-                    self.save_all();
+                    if !self.save_all() {
+                        continue;
+                    }
                     let Some(v) = self.vault.as_mut() else { continue };
                     let r = v.link_mention(&m, &target);
                     self.docs.remove(&m.path);
