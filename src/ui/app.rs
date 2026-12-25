@@ -220,6 +220,8 @@ pub struct App {
     pub(super) canvases: HashMap<String, CanvasView>,
     pub(super) cache: Cache,
     pub(super) galleys: HashMap<u64, Arc<Galley>>,
+    /// Changes when egui rebuilds the font texture, which breaks every galley laid out before.
+    pub(super) font_probe: Option<Arc<Galley>>,
     pub(super) complete_sel: usize,
     pub(super) complete_off: Option<usize>,
     pub(super) toast: Option<(String, Instant)>,
@@ -352,6 +354,7 @@ impl App {
             canvases: HashMap::new(),
             cache: Cache::default(),
             galleys: HashMap::new(),
+            font_probe: None,
             complete_sel: 0,
             complete_off: None,
             toast: None,

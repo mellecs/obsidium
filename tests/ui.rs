@@ -442,3 +442,24 @@ fn welcome() {
     h.get_by_label("Choose a Folder");
     shot(&mut h, "welcome");
 }
+
+/// A change of appearance in the middle of a frame rebuilds the font texture on the next one;
+/// notes laid out in between must not keep using the old one.
+#[test]
+fn text_survives_a_new_font_texture() {
+    let d = vault();
+    std::fs::create_dir_all(d.path().join(".obsidium")).unwrap();
+    std::fs::write(d.path().join(".obsidium/settings.json"), r#"{"theme":"light"}"#).unwrap();
+    std::fs::write(d.path().join(".obsidium/workspace.json"), r#"{"panes":[["Home.md"]],"active":[0],"focus":0}"#).unwrap();
+    let root = d.path().to_path_buf();
+    // The vault, and with it the light appearance, is loaded inside the first frame.
+    let mut h: H = Harness::builder().with_size([1280.0, 800.0]).with_max_steps(8).wgpu_setup(gpu()).build_ui_state(
+        move |ui, s: &mut Option<App>| s.get_or_insert_with(|| App::new(ui.ctx(), Some(root.clone()), false)).draw(ui),
+        None,
+    );
+    h.run_steps(4);
+    let i = h.render().unwrap();
+    // The middle of the editor, where the note's paragraphs are.
+    let ink = (350..950).flat_map(|x| (120..600).map(move |y| (x, y))).filter(|(x, y)| i.get_pixel(*x, *y).0[0] < 110).count();
+    assert!(ink > 2000, "only {ink} dark pixels of text");
+}

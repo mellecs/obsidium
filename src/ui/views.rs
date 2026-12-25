@@ -18,6 +18,7 @@ use eframe::egui::{
 };
 use std::collections::{HashMap, HashSet};
 use std::ops::Range;
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 /// Window corners; slabs sit inside with a smaller radius so the curves run parallel.
@@ -1539,6 +1540,12 @@ impl App {
 
     pub fn draw(&mut self, ui: &mut Ui) {
         let ctx = ui.ctx().clone();
+        // egui returns the same galley for as long as its font texture lives.
+        let probe = ctx.fonts_mut(|f| f.layout_no_wrap("x".into(), FontId::proportional(13.0), Color32::WHITE));
+        if self.font_probe.as_ref().is_none_or(|p| !Arc::ptr_eq(p, &probe)) {
+            self.font_probe = Some(probe);
+            self.galleys.clear();
+        }
         if let Some(j) = self.folder_rx.as_ref().and_then(|r| r.try_recv().ok()) {
             self.folder_rx = None;
             self.jobs.push(j);
