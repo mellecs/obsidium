@@ -1,6 +1,6 @@
 //! Icons from the bundled Phosphor family (MIT): outlined by default, filled when active.
 use eframe::egui::{emath::Rot2, epaint::TextShape};
-use eframe::egui::{Align2, Color32, FontFamily, FontId, Painter, Pos2, Rect, Stroke, pos2, vec2};
+use eframe::egui::{Align2, Color32, FontFamily, FontId, Painter, Pos2, Rect, Shape, Stroke, StrokeKind, pos2, vec2};
 
 pub const OUTLINE: &str = "icons";
 pub const FILLED: &str = "icons-fill";
@@ -93,22 +93,29 @@ pub fn paint(p: &Painter, rect: Rect, icon: Icon, color: Color32) {
 
 pub fn paint_as(p: &Painter, rect: Rect, icon: Icon, color: Color32, filled: bool) {
     // Bare strokes look uneven as small glyphs, so these are drawn on the pixel grid instead.
-    if matches!(icon, Icon::Close | Icon::Plus | Icon::Minimize) {
+    if matches!(icon, Icon::Close | Icon::Plus | Icon::Minimize | Icon::Maximize) {
         return strokes(p, rect, icon, color);
     }
-    if icon == Icon::Vault {
-        return books(p, rect, color);
+    match icon {
+        Icon::Vault => return books(p, rect, color),
+        Icon::Command => return prompt(p, rect, color),
+        _ => {}
     }
     p.text(rect.center(), Align2::CENTER_CENTER, icon.glyph(), font(rect.width(), filled), color);
 }
 
-/// Thin arms with round ends, crossing exactly on a pixel.
+/// Soft strokes with round ends, crossing exactly on a pixel.
 fn strokes(p: &Painter, rect: Rect, icon: Icon, color: Color32) {
     let px = 1.0 / p.pixels_per_point();
-    let width = (rect.width() * 0.085).max(1.2 * px);
+    let width = (rect.width() * 0.09).max(1.25 * px);
     let c = pos2(p.round_to_pixel_center(rect.center().x), p.round_to_pixel_center(rect.center().y));
     let arm = |k: f32| (rect.width() * k / px).round() * px;
     let (x, y) = (arm(0.24), arm(0.33));
+    if icon == Icon::Maximize {
+        let r = Rect::from_center_size(c, vec2(1.0, 1.0) * (2.0 * arm(0.32)));
+        p.rect_stroke(r, rect.width() * 0.13, Stroke::new(width, color), StrokeKind::Middle);
+        return;
+    }
     let lines: &[_] = match icon {
         Icon::Close => &[vec2(x, x), vec2(x, -x)],
         Icon::Plus => &[vec2(y, 0.0), vec2(0.0, y)],
@@ -134,6 +141,20 @@ fn books(p: &Painter, rect: Rect, color: Color32) {
         p.line_segment([a, b], Stroke::new(width, color));
         p.circle_filled(a, width / 2.0, color);
         p.circle_filled(b, width / 2.0, color);
+    }
+}
+
+/// Command prompt: "terminal" from Lucide (ISC), on its 24-unit grid.
+fn prompt(p: &Painter, rect: Rect, color: Color32) {
+    let px = 1.0 / p.pixels_per_point();
+    let width = (rect.width() * 0.07).max(1.25 * px);
+    let at = |x: f32, y: f32| rect.min + vec2(x, y) * (rect.width() / 24.0);
+    let base = p.round_to_pixel_center(at(0.0, 19.0).y);
+    for line in [vec![at(4.0, 17.0), at(10.0, 11.0), at(4.0, 5.0)], vec![pos2(at(12.0, 0.0).x, base), pos2(at(20.0, 0.0).x, base)]] {
+        for q in &line {
+            p.circle_filled(*q, width / 2.0, color);
+        }
+        p.add(Shape::line(line, Stroke::new(width, color)));
     }
 }
 

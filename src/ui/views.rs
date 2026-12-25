@@ -764,14 +764,10 @@ impl App {
                     let cr = icons::square(r.right_center() - vec2(14.0, 0.0), 20.0);
                     let x = ui.interact(cr, ui.scope_id().with(("close", tab.id)), Sense::click());
                     x.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, format!("Close {}", title(&tab.path))));
-                    let near = anim::ease(ui.ctx(), x.id.with("hot"), x.hovered(), 0.12);
-                    if near > 0.0 {
-                        ui.painter().rect_filled(cr, 10.0, t.border.gamma_multiply(near));
-                    }
                     if dirty && !hot {
                         ui.painter().circle_filled(cr.center(), 3.0, t.muted);
                     } else if on || hot {
-                        icons::paint(ui.painter(), icons::square(cr.center(), 14.0), Icon::Close, t.muted.lerp_to_gamma(t.text, near));
+                        w::quiet(ui, &t, &x, 20.0, Icon::Close);
                     }
                     if x.clicked() || resp.middle_clicked() {
                         close = Some(i);

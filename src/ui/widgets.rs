@@ -56,14 +56,24 @@ pub fn icon_button_flipped(ui: &mut Ui, t: &Theme, icon: Icon, label: &str, on: 
     icon_button_any(ui, t, icon, label, on, true, true)
 }
 
-/// Round window control.
+/// Bare icon in one neutral tone; a soft rounded tile appears under the pointer.
+pub fn quiet(ui: &Ui, t: &Theme, r: &Response, tile: f32, icon: Icon) {
+    let k = anim::ease(ui.ctx(), r.id.with("quiet"), r.hovered(), 0.14);
+    let p = ui.painter();
+    let c = r.rect.center();
+    let c = pos2(p.round_to_pixel_center(c.x), p.round_to_pixel_center(c.y));
+    if k > 0.0 {
+        p.rect_filled(icons::square(c, tile), tile * 0.32, t.border.gamma_multiply(k));
+    }
+    icons::paint(p, icons::square(c, 14.0 * press(ui, r)), icon, t.muted.lerp_to_gamma(t.text, k));
+}
+
+/// Window control.
 pub fn window_button(ui: &mut Ui, t: &Theme, icon: Icon, label: &str) -> Response {
-    let (r, resp) = ui.allocate_exact_size(vec2(28.0, 30.0), Sense::click());
+    let (_, resp) = ui.allocate_exact_size(vec2(29.0, 30.0), Sense::click());
     resp.widget_info(|| WidgetInfo::labeled(Role::Button, true, label));
-    let hot = resp.hovered();
-    ui.painter().circle_filled(r.center(), 11.5, if hot { t.border } else { t.raised });
-    icons::paint(ui.painter(), icons::square(r.center(), 12.0), icon, if hot { t.text } else { t.muted });
-    focus_ring(ui, t, &resp, 14);
+    quiet(ui, t, &resp, 24.0, icon);
+    focus_ring(ui, t, &resp, 15);
     resp.on_hover_text(label)
 }
 
@@ -236,14 +246,11 @@ pub fn toggle(ui: &mut Ui, t: &Theme, on: &mut bool, label: &str) -> Response {
     resp
 }
 
-/// Round button at the end of the tabs.
+/// Button at the end of the tabs.
 pub fn add_button(ui: &mut Ui, t: &Theme, label: &str) -> Response {
-    let (r, resp) = ui.allocate_exact_size(vec2(30.0, 30.0), Sense::click());
+    let (_, resp) = ui.allocate_exact_size(vec2(30.0, 30.0), Sense::click());
     resp.widget_info(|| WidgetInfo::labeled(Role::Button, true, label));
-    let k = anim::ease(ui.ctx(), resp.id.with("hot"), resp.hovered(), 0.14);
-    let c = pos2(ui.painter().round_to_pixel_center(r.center().x), ui.painter().round_to_pixel_center(r.center().y));
-    ui.painter().circle_filled(c, 12.0, t.raised.gamma_multiply(k));
-    icons::paint(ui.painter(), icons::square(c, 15.0 * press(ui, &resp)), Icon::Plus, t.muted.lerp_to_gamma(t.text, k));
+    quiet(ui, t, &resp, 24.0, Icon::Plus);
     focus_ring(ui, t, &resp, 15);
     resp.on_hover_text(label)
 }
